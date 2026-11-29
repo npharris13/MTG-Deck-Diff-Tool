@@ -1,111 +1,23 @@
 # MTG Deck Diff Tool
 
-A web-based application that allows Magic: The Gathering players to compare two decklists and quickly identify which cards need to be added or removed when updating their physical decks.
+Compare two Magic: The Gathering decklists and get a pull list of what to add and remove, with card images from Scryfall and click-to-check-off as you find each card.
 
-## Features
+## Use
 
-- **Multiple Format Support**: Handles various decklist formats including:
-  - `4 Island`
-  - `1x Sol Ring`
-  - `Lightning Bolt x3`
-  - `Counterspell` (assumes quantity 1)
+Open `index.html` in a browser. No install or build step.
 
-- **Smart Comparison**: Accurately identifies:
-  - Cards to add (new cards or increased quantities)
-  - Cards to remove (removed cards or decreased quantities)
+1. Paste your current deck on the left and the new deck on the right.
+2. Click **Compare**.
+3. Switch between **To add** and **To remove**.
+4. Group by **Rarity → Color** (rares and mythics together) or **Color → Rarity**.
+5. Click a card when you've found it. Checks are saved in your browser per pair of lists.
+6. **Copy list** copies the grouped list as plain text.
 
-- **Copy Functionality**: One-click copying of results in plain text format
+## Supported list formats
 
-- **Responsive Design**: Works seamlessly on desktop and mobile devices
+`4 Island`, `1x Sol Ring`, `Lightning Bolt x3`, `Counterspell` (quantity 1), Moxfield/Archidekt exports with set codes (`(CMM) 400`), foil markers (`*F*`), section headers (`Commander`, `Deck`, `Sideboard`) and `#tags`.
 
-- **Privacy-First**: All processing happens in your browser - no data is sent to any server
+## Notes
 
-## Getting Started
-
-### Prerequisites
-
-- Node.js (version 16 or higher)
-- npm or yarn
-
-### Installation
-
-1. Clone the repository:
-```bash
-git clone <repository-url>
-cd mtg-deck-diff-tool
-```
-
-2. Install dependencies:
-```bash
-npm install
-```
-
-3. Start the development server:
-```bash
-npm run dev
-```
-
-4. Open your browser and navigate to `http://localhost:5173`
-
-### Building for Production
-
-```bash
-npm run build
-```
-
-The built files will be in the `dist` directory, ready for deployment to any static hosting service.
-
-## Usage
-
-1. **Paste your old decklist** in the first text area
-2. **Paste your new decklist** in the second text area
-3. **Click "Compare Decks"** to see the differences
-4. **Use the "Copy All" buttons** to copy the results to your clipboard
-
-### Supported Decklist Sources
-
-The tool works with exports from popular deckbuilding sites:
-- Moxfield
-- Archidekt
-- EDHRec
-- Any plain text format
-
-## Technology Stack
-
-- **Frontend**: React 18 with TypeScript
-- **Build Tool**: Vite
-- **Styling**: Tailwind CSS
-- **Hosting**: Static site (can be deployed to Vercel, Netlify, GitHub Pages)
-
-## Project Structure
-
-```
-src/
-├── components/          # React components
-│   ├── DeckInput.tsx   # Deck input textarea component
-│   └── ResultsTable.tsx # Results display component
-├── utils/              # Utility functions
-│   ├── deckParser.ts   # Deck parsing logic
-│   ├── deckComparison.ts # Deck comparison logic
-│   └── clipboard.ts    # Clipboard functionality
-├── App.tsx             # Main application component
-└── main.tsx           # Application entry point
-```
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## License
-
-This project is open source and available under the [MIT License](LICENSE).
-
-## Acknowledgments
-
-- Built for the Magic: The Gathering community
-- Inspired by the need for better deck management tools
-- Special thanks to all MTG players who provided feedback and testing
+- Card data and images come from the [Scryfall API](https://scryfall.com/docs/api), so an internet connection is needed.
+- Rarity comes from Scryfall's default printing of each card. A reprint you own may have a different rarity.
