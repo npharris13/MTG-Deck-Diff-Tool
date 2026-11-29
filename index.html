@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deck Pull List</title>
 <style>
-  :root { --bg:#14161a; --panel:#1d2026; --text:#e8e6e3; --muted:#9aa0a8; --accent:#c9a227; --ok:#3fb27f; --line:#2c3038; }
+  :root { --bg:#14161a; --panel:#1d2026; --text:#e8e6e3; --muted:#9aa0a8; --accent:#c9a227; --ok:#3fb27f; --line:#2c3038; --miss:#e05d5d; }
   * { box-sizing: border-box; }
   body { margin:0; font:15px/1.4 system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); }
   header { padding:20px 24px 8px; }
@@ -30,19 +30,36 @@
   select { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px; }
   .progress { flex:1; min-width:160px; display:flex; align-items:center; gap:10px; }
   .track { flex:1; height:8px; background:var(--panel); border-radius:4px; overflow:hidden; }
+  .track { display:flex; }
   #bar { height:100%; width:0; background:var(--ok); transition:width .2s; }
+  #barMissing { height:100%; width:0; background:var(--miss); transition:width .2s; }
   section h2 { margin:28px 0 4px; font-size:20px; border-bottom:2px solid var(--accent); padding-bottom:4px; }
   section h2 span { color:var(--muted); font-size:14px; font-weight:400; }
   h3 { margin:14px 0 8px; font-size:15px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:12px; }
   .card { position:relative; padding:0; border:0; background:none; cursor:pointer; border-radius:10px; text-align:left; color:var(--text); }
   .card img { width:100%; aspect-ratio:488/680; border-radius:10px; display:block; background:var(--panel); transition:filter .15s, opacity .15s; }
-  .card .label { display:block; font-size:12px; margin-top:4px; color:var(--muted); }
+  .cardrow { display:flex; align-items:flex-start; justify-content:space-between; gap:6px; margin-top:4px; }
+  .cardrow .label { font-size:12px; color:var(--muted); }
+  .miss { flex:none; background:none; border:1px solid var(--line); color:var(--muted); border-radius:6px;
+    font-size:11px; padding:2px 6px; cursor:pointer; }
+  .miss:hover { border-color:var(--miss); color:var(--miss); }
+  .missing .miss { background:var(--miss); border-color:var(--miss); color:#fff; }
   .card .qty { position:absolute; top:8px; left:8px; background:#000c; padding:2px 8px; border-radius:10px; font-weight:700; }
   .card .check { position:absolute; top:35%; left:50%; transform:translate(-50%,-50%); width:56px; height:56px; border-radius:50%;
     background:var(--ok); color:#fff; font-size:32px; display:none; align-items:center; justify-content:center; }
-  .card.found img { filter:grayscale(1); opacity:.35; }
-  .card.found .check { display:flex; }
+  .found .card img { filter:grayscale(1); opacity:.35; }
+  .found .card .check { display:flex; }
+  .missing .card img { outline:3px solid var(--miss); outline-offset:-3px; }
+  .missing .card .check { display:flex; background:var(--miss); }
+  dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:12px;
+    width:min(560px, 92vw); padding:20px; }
+  dialog::backdrop { background:#000a; }
+  dialog h2 { margin:0 0 6px; font-size:18px; }
+  dialog p { margin:0 0 12px; color:var(--muted); }
+  dialog textarea { height:260px; }
+  dialog .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  dialog a { color:var(--accent); }
   .card:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
   .empty { color:var(--muted); margin-top:24px; }
   @media (max-width:760px) { .inputs { grid-template-columns:1fr; } .grid { grid-template-columns:repeat(auto-fill, minmax(130px,1fr)); } }
@@ -51,7 +68,7 @@
 <body>
 <header>
   <h1>Deck Pull List</h1>
-  <p>Paste your current list and the new list. Cards to add are grouped so you can pull them straight from your binders. Click a card when you've found it.</p>
+  <p>Paste your current list and the new list. Cards to add are grouped so you can pull them straight from your binders. Click a card when you've found it, or "Not found?" if you looked and don't have it. Then export what's left as a shopping list.</p>
 </header>
 <main>
   <div class="inputs">
@@ -74,7 +91,8 @@
         <option value="color">Color → Rarity</option>
       </select>
       <label style="margin:0;font-weight:400"><input type="checkbox" id="hideFound"> Hide found</label>
-      <div class="progress"><div class="track"><div id="bar"></div></div><span id="progress"></span></div>
+      <div class="progress"><div class="track"><div id="bar"></div><div id="barMissing"></div></div><span id="progress"></span></div>
+      <button id="export" class="primary">Export shopping list</button>
       <button id="copy" class="ghost">Copy list</button>
       <button id="reset" class="ghost">Reset checks</button>
     </div>
@@ -82,6 +100,21 @@
     <div id="groups"></div>
   </div>
 </main>
+<dialog id="exportDialog">
+  <h2>Shopping list <span id="exportCount" style="color:var(--muted);font-weight:400;font-size:14px"></span></h2>
+  <p>Cards from "To add" you haven't found. Paste this into
+    <a href="https://www.tcgplayer.com/massentry" target="_blank" rel="noopener">TCGplayer Mass Entry</a>
+    (or Card Kingdom / Mana Pool deck builders) to add them to a cart.</p>
+  <label style="font-weight:400"><input type="checkbox" id="onlyMissing"> Only cards marked "Not found" (skip ones you haven't checked yet)</label>
+  <textarea id="exportText" readonly></textarea>
+  <div class="row">
+    <button id="exportCopy" class="primary">Copy</button>
+    <button id="exportDownload" class="ghost">Download .txt</button>
+    <a href="https://www.tcgplayer.com/massentry" target="_blank" rel="noopener">Open TCGplayer Mass Entry ↗</a>
+    <span style="flex:1"></span>
+    <button id="exportClose" class="ghost">Close</button>
+  </div>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>

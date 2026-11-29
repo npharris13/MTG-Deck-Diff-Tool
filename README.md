@@ -10,8 +10,9 @@ Open `index.html` in a browser. No install or build step.
 2. Click **Compare**.
 3. Switch between **To add** and **To remove**.
 4. Group by **Rarity → Color** (rares and mythics together) or **Color → Rarity**.
-5. Click a card when you've found it. Checks are saved in your browser per pair of lists.
-6. **Copy list** copies the grouped list as plain text.
+5. Click a card when you've found it, or **Not found?** if you looked and don't have it. Statuses are saved in your browser per pair of lists.
+6. **Export shopping list** gives every card to add that you haven't found, as `1 Card Name` lines. Copy it or download a `.txt`, then paste it into [TCGplayer Mass Entry](https://www.tcgplayer.com/massentry) to fill a cart. Tick "Only cards marked Not found" to leave out cards you haven't checked yet.
+7. **Copy list** copies the grouped list as plain text.
 
 ## Supported list formats
 

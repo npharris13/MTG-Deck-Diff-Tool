@@ -102,11 +102,23 @@ if (typeof document !== "undefined") {
     return card.image_uris?.normal || card.card_faces?.[0]?.image_uris?.normal || "";
   }
 
-  function foundSet() {
-    return new Set(JSON.parse(localStorage.getItem(state.storageKey) || "[]"));
+  // Per-card status for this comparison: "found" or "missing" (looked, didn't find).
+  function loadStatus() {
+    const raw = JSON.parse(localStorage.getItem(state.storageKey) || "{}");
+    if (Array.isArray(raw)) return Object.fromEntries(raw.map((k) => [k, "found"])); // old format
+    return raw;
   }
-  function saveFound(set) {
-    localStorage.setItem(state.storageKey, JSON.stringify([...set]));
+  function setStatus(key, value) {
+    const st = loadStatus();
+    if (st[key] === value) delete st[key]; else st[key] = value;
+    localStorage.setItem(state.storageKey, JSON.stringify(st));
+    render();
+  }
+  const keyFor = (tab, it) => tab + ":" + normalize(it.name);
+
+  // Name as TCGplayer lists it: split cards keep "A // B", other multi-face cards use the front face.
+  function storeName(card) {
+    return card.card_faces && card.layout !== "split" ? card.card_faces[0].name : card.name;
   }
 
   function hash(s) {
@@ -156,17 +168,22 @@ if (typeof document !== "undefined") {
 
   function render() {
     const items = state.tab === "ins" ? state.ins : state.outs;
-    const found = foundSet();
-    const keyOf = (it) => state.tab + ":" + normalize(it.name);
-    const total = items.reduce((n, it) => n + it.qty, 0);
-    const done = items.filter((it) => found.has(keyOf(it))).reduce((n, it) => n + it.qty, 0);
+    const st = loadStatus();
+    const keyOf = (it) => keyFor(state.tab, it);
+    const sum = (pred) => items.filter(pred).reduce((n, it) => n + it.qty, 0);
+    const total = sum(() => true);
+    const found = sum((it) => st[keyOf(it)] === "found");
+    const missing = sum((it) => st[keyOf(it)] === "missing");
 
     $("#tabIns").textContent = `To add (${state.ins.reduce((n, x) => n + x.qty, 0)})`;
     $("#tabOuts").textContent = `To remove (${state.outs.reduce((n, x) => n + x.qty, 0)})`;
     $("#tabIns").classList.toggle("active", state.tab === "ins");
     $("#tabOuts").classList.toggle("active", state.tab === "outs");
-    $("#progress").textContent = total ? `${done} / ${total} found` : "";
-    $("#bar").style.width = total ? (100 * done / total) + "%" : "0";
+    $("#progress").textContent = total
+      ? `${found} found · ${missing} not found · ${total - found - missing} to check` : "";
+    $("#bar").style.width = total ? (100 * found / total) + "%" : "0";
+    $("#barMissing").style.width = total ? (100 * missing / total) + "%" : "0";
+    $("#export").hidden = state.tab !== "ins";
 
     const out = $("#groups");
     out.innerHTML = "";
@@ -176,7 +193,7 @@ if (typeof document !== "undefined") {
       const count = g.subs.reduce((n, s) => n + s.items.reduce((m, it) => m + it.qty, 0), 0);
       sec.innerHTML = `<h2>${g.name} <span>${count}</span></h2>`;
       for (const s of g.subs) {
-        const visible = s.items.filter((it) => !(state.hideFound && found.has(keyOf(it))));
+        const visible = s.items.filter((it) => !(state.hideFound && st[keyOf(it)] === "found"));
         if (!visible.length) continue;
         const sub = document.createElement("div");
         sub.innerHTML = `<h3>${s.name}</h3>`;
@@ -184,21 +201,29 @@ if (typeof document !== "undefined") {
         grid.className = "grid";
         for (const it of visible) {
           const k = keyOf(it);
+          const status = st[k] || "";
+          const wrap = document.createElement("div");
+          wrap.className = "cardwrap " + status;
           const btn = document.createElement("button");
-          btn.className = "card" + (found.has(k) ? " found" : "");
-          btn.title = it.card.name + " — " + it.card.rarity + " (" + it.card.set.toUpperCase() + ")";
+          btn.className = "card";
+          btn.title = `${it.card.name} — ${it.card.rarity} (${it.card.set.toUpperCase()}). Click when found.`;
           btn.innerHTML = `<img loading="lazy" src="${imageOf(it.card)}" alt="${it.card.name}">
             ${it.qty > 1 ? `<span class="qty">×${it.qty}</span>` : ""}
-            <span class="check" aria-hidden="true">✓</span>
-            <span class="label">${it.card.name}</span>`;
-          btn.setAttribute("aria-pressed", found.has(k));
-          btn.onclick = () => {
-            const f = foundSet();
-            f.has(k) ? f.delete(k) : f.add(k);
-            saveFound(f);
-            render();
-          };
-          grid.appendChild(btn);
+            <span class="check" aria-hidden="true">${status === "missing" ? "✗" : "✓"}</span>`;
+          btn.setAttribute("aria-pressed", status === "found");
+          btn.onclick = () => setStatus(k, "found");
+          const row = document.createElement("div");
+          row.className = "cardrow";
+          row.innerHTML = `<span class="label">${it.card.name}</span>`;
+          const miss = document.createElement("button");
+          miss.className = "miss";
+          miss.textContent = status === "missing" ? "Not found ✗" : "Not found?";
+          miss.title = "Mark that you looked for this card and don't have it";
+          miss.setAttribute("aria-pressed", status === "missing");
+          miss.onclick = () => setStatus(k, "missing");
+          row.appendChild(miss);
+          wrap.append(btn, row);
+          grid.appendChild(wrap);
         }
         sub.appendChild(grid);
         sec.appendChild(sub);
@@ -208,6 +233,41 @@ if (typeof document !== "undefined") {
     const nf = state.notFound;
     $("#notFound").textContent = nf.length ? "Not found on Scryfall (check spelling): " + nf.join(", ") : "";
   }
+
+  // ---------- shopping list export ----------
+
+  function shoppingLines() {
+    const st = loadStatus();
+    const onlyMissing = $("#onlyMissing").checked;
+    const lines = [];
+    for (const it of state.ins) {
+      const s = st[keyFor("ins", it)];
+      if (s === "found" || (onlyMissing && s !== "missing")) continue;
+      const card = cache.get(normalize(it.name));
+      lines.push(`${it.qty} ${card ? storeName(card) : it.name}`);
+    }
+    return lines.sort((a, b) => a.replace(/^\d+ /, "").localeCompare(b.replace(/^\d+ /, "")));
+  }
+  function refreshExport() {
+    const lines = shoppingLines();
+    $("#exportText").value = lines.join("\n");
+    $("#exportCount").textContent = `${lines.reduce((n, l) => n + parseInt(l, 10), 0)} cards`;
+  }
+  $("#export").onclick = () => { refreshExport(); $("#exportDialog").showModal(); };
+  $("#onlyMissing").onchange = refreshExport;
+  $("#exportCopy").onclick = async () => {
+    await navigator.clipboard.writeText($("#exportText").value);
+    $("#exportCopy").textContent = "Copied!";
+    setTimeout(() => ($("#exportCopy").textContent = "Copy"), 1500);
+  };
+  $("#exportDownload").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([$("#exportText").value + "\n"], { type: "text/plain" }));
+    a.download = "shopping-list.txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  $("#exportClose").onclick = () => $("#exportDialog").close();
 
   $("#compare").onclick = compare;
   $("#tabIns").onclick = () => { state.tab = "ins"; render(); };
