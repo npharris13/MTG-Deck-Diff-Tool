@@ -4,16 +4,22 @@
 const RARITY_ORDER = ["Rare / Mythic", "Uncommon", "Common", "Other"];
 const COLOR_ORDER = ["White", "Blue", "Black", "Red", "Green", "Multicolor", "Colorless", "Lands"];
 const COLOR_NAMES = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green" };
-const SECTION_HEADERS = /^(commander|commanders|deck|main|mainboard|sideboard|maybeboard|companion|about|name .*)$/i;
+// Section headers as Arena, Moxfield and Archidekt write them: "Sideboard",
+// "SIDEBOARD:", "Mainboard (99)", "// Maybeboard".
+const SECTION_HEADER = /^(?:\/\/\s*)?(commanders?|deck|main|mainboard|sideboard|side|maybeboard|maybe|considering|companion|tokens?|about|name .*?)\s*(?:\(\d+\))?\s*:?$/i;
+// Cards under these headers aren't part of the deck, so they're left out of the diff.
+const NOT_IN_DECK = /^(sideboard|side|maybeboard|maybe|considering|tokens?)$/i;
 
 // ---------- parsing & diff (pure, testable) ----------
 
 function parseList(text) {
   const counts = new Map(); // key -> {name, qty}
+  let outsideDeck = false;
   for (let raw of text.split(/\r?\n/)) {
     let line = raw.split("#")[0].trim();           // drop role tags / comments
-    if (!line || line.startsWith("//")) continue;
-    if (SECTION_HEADERS.test(line)) continue;
+    const header = line.match(SECTION_HEADER);
+    if (header) { outsideDeck = NOT_IN_DECK.test(header[1]); continue; }
+    if (!line || line.startsWith("//") || outsideDeck) continue;
     let qty = 1;
     const m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
     const t = !m && line.match(/^(.+?)\s+x\s*(\d+)$/i);     // "Lightning Bolt x3"
