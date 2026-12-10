@@ -16,7 +16,7 @@ Open `index.html` in a browser. No install or build step.
 
 ## Supported list formats
 
-`4 Island`, `1x Sol Ring`, `Lightning Bolt x3`, `Counterspell` (quantity 1), Moxfield/Archidekt exports with set codes (`(CMM) 400`), foil markers (`*F*`), section headers (`Commander`, `Deck`, `Sideboard`) and `#tags`.
+`4 Island`, `1x Sol Ring`, `Lightning Bolt x3`, `Counterspell` (quantity 1), Moxfield/Archidekt exports with set codes (`(CMM) 400`), foil markers (`*F*`), section headers (`Commander`, `Deck`, `Sideboard`) and `#tags`. Cards under `Sideboard` or `Maybeboard` are left out.
 
 ## Notes
 
